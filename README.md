@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Plateforme d’audit de sécurité applicative assistée par IA
 
-## Getting Started
+Projet de fin d’année réalisé par **Kaoutar Ouajyh et Hajar Azizi** à l’EMSI.
 
-First, run the development server:
+Le projet vise à aider les développeurs à comprendre les problèmes de sécurité relevés dans leurs applications et à choisir des corrections. Le moteur d’analyse produit des constats. Microsoft Foundry est prévu pour expliquer chaque constat et proposer une correction en français à partir d’un contexte dont les valeurs sensibles ont été masquées.
+
+## État du projet
+
+Le dépôt contient le squelette de l’application Next.js et le workflow d’intégration continue. Les fonctions d’analyse, l’intégration Microsoft Foundry et le déploiement en préproduction sont à réaliser.
+
+## Périmètre prévu
+
+| Entrée | Analyse prévue |
+| --- | --- |
+| Code source d’une application web | Analyse statique du code, des dépendances et de la configuration. |
+| URL d’un site autorisé | Observation passive des réponses HTTP et de leurs en-têtes de sécurité. |
+| Fichier APK Android | Analyse statique du manifeste, des permissions et des paramètres accessibles. |
+
+Le rapport doit présenter les constats, leurs éléments justificatifs et les recommandations associées. L’utilisateur pourra comparer deux analyses pour suivre les corrections.
+
+## Lancement local
+
+Prérequis · Git, Node.js 24 et npm.
 
 ```bash
+git clone https://github.com/azizyy1/pfa-audit-securite-ia.git
+cd pfa-audit-securite-ia
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvrir [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Technologies
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Application** · TypeScript, React et Next.js.
+- **Styles** · Tailwind CSS.
+- **Recommandations IA prévues** · Microsoft Foundry.
+- **Intégration continue** · GitHub Actions.
 
-## Learn More
+## Vérifications locales et CI
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Le workflow [CI Next.js](.github/workflows/ci.yml) installe les dépendances et effectue les vérifications ESLint, TypeScript et de compilation sur les pull requests et les pushs vers `main`. Les exécutions sont visibles dans l’onglet [Actions](https://github.com/azizyy1/pfa-audit-securite-ia/actions).
