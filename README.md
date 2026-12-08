@@ -27,3 +27,9 @@ Ouvrir [http://localhost:5173](http://localhost:5173). Le proxy de développemen
 ## Vérifications
 
 GitHub Actions vérifie TypeScript, compile l’application React et construit l’API .NET. Les mêmes vérifications se lancent en local avec `npm run build` depuis `frontend/` et `dotnet build backend/AuditApi.csproj` depuis la racine.
+
+## Vérification d’une configuration JSON
+
+Dans le formulaire, saisir un nom de projet et sélectionner `examples/configuration-demo.json`. Le rapport signale une valeur potentiellement sensible sans la reproduire. Pour comparer, remplacer le contenu du fichier de test par `{"Demo":{}}` dans une copie locale et soumettre cette copie. Le rapport indique alors qu’aucune valeur n’a été relevée par cette règle.
+
+L’API accepte un objet JSON UTF-8 de 64 Kio maximum. Cette vérification locale examine les valeurs textuelles non vides associées aux clés `password`, `apiKey`, `clientSecret`, `accessToken` et `privateKey`, y compris dans les objets imbriqués. Elle peut signaler des valeurs fictives et ne couvre que ces clés. Le fichier n’est ni enregistré ni transmis à Foundry. Utiliser des données fictives pour la démonstration.
