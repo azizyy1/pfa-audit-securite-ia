@@ -25,6 +25,8 @@ app.MapPost("/api/audits/demo", (DemoAuditRequest request) =>
     ]));
 });
 
+app.MapPost("/api/audits/configuration", ConfigurationAudit.Analyze);
+
 app.Run();
 
 record DemoAuditRequest(string? ProjectName);
