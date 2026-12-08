@@ -33,3 +33,15 @@ GitHub Actions vérifie TypeScript, compile l’application React et construit l
 Dans le formulaire, saisir un nom de projet et sélectionner `examples/configuration-demo.json`. Le rapport signale une valeur potentiellement sensible sans la reproduire. Pour comparer, remplacer le contenu du fichier de test par `{"Demo":{}}` dans une copie locale et soumettre cette copie. Le rapport indique alors qu’aucune valeur n’a été relevée par cette règle.
 
 L’API accepte un objet JSON UTF-8 de 64 Kio maximum. Cette vérification locale examine les valeurs textuelles non vides associées aux clés `password`, `apiKey`, `clientSecret`, `accessToken` et `privateKey`, y compris dans les objets imbriqués. Elle peut signaler des valeurs fictives et ne couvre que ces clés. Le fichier n’est ni enregistré ni transmis à Foundry. Utiliser des données fictives pour la démonstration.
+
+## Audit passif d’une URL
+
+Sur un domaine que l’équipe est autorisée à examiner, lancer l’API avec son nom d’hôte dans la liste d’autorisation. La valeur peut contenir plusieurs noms séparés par des virgules.
+
+```bash
+WebsiteAudit__AllowedHosts=mon-site.example dotnet run --project backend/AuditApi.csproj -- --urls http://127.0.0.1:5080
+```
+
+Dans React, sélectionner **Site web**, saisir une URL HTTP ou HTTPS de ce domaine et générer le rapport. L’API observe une seule réponse, utilise uniquement une adresse IPv4 publique et ne suit pas les redirections. Si le site redirige, soumettre la page de destination après avoir vérifié qu’elle appartient au périmètre autorisé. Le rapport couvre HTTPS, la présence de HSTS et la présence de CSP pour les pages HTML. Les conseils sont fournis par les règles locales.
+
+Pour montrer le parcours sans domaine public, choisir **Site web**, puis cliquer sur **Essayer la démo**. L’API passe une réponse HTTP simulée dans les mêmes règles que l’audit URL. Aucun accès réseau externe ni liste d’autorisation ne sont nécessaires pour ce scénario.

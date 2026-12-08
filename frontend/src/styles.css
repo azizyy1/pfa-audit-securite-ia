@@ -19,8 +19,8 @@ h3 { font-size: 1.05rem; }
 .muted { color: #495a70; margin-block: 12px 24px; }
 form { display: grid; gap: 8px; }
 label, dt { font-weight: 650; }
-input, button { font: inherit; padding: 10px 14px; border-radius: 8px; }
-input { width: 100%; border: 1px solid #77879b; }
+input, select, button { font: inherit; padding: 10px 14px; border-radius: 8px; }
+input, select { width: 100%; border: 1px solid #77879b; }
 button { justify-self: start; margin-top: 6px; border: 0; background: #185b7b; color: white; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .65; cursor: wait; }
 :focus-visible { outline: 3px solid #2688a3; outline-offset: 3px; }
@@ -31,3 +31,7 @@ dl { margin-bottom: 0; }
 dd { margin: 0 0 10px; }
 dd:last-child { margin-bottom: 0; }
 .error { color: #952525; }
+
+form { margin-top: 20px; }
+
+button.secondary { background: #e8f0f6; color: #14253d; }
