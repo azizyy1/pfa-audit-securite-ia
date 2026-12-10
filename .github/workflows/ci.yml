@@ -1,34 +1,130 @@
-name: CI React et .NET
+name: CI - Frontend, Backend et Tests
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "feat/**"
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
+  # STAGE 1 - FRONTEND
   frontend:
+    name: Stage 1 - Frontend React
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: frontend
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Recuperation du code
+        uses: actions/checkout@v4
+
+      - name: Installation Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
 
-  backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Installation des dependances
+        run: npm ci
+
+      - name: Compilation du frontend
+        run: npm run build
+
+      - name: Publication de l'artifact frontend
+        uses: actions/upload-artifact@v4
         with:
-          dotnet-version: '10.0.x'
-      - run: dotnet build backend/AuditApi.csproj --configuration Release
+          name: frontend-build
+          path: frontend/dist
+          if-no-files-found: error
+
+  # STAGE 2 - BACKEND
+  backend:
+    name: Stage 2 - Backend ASP.NET Core
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperation du code
+        uses: actions/checkout@v4
+
+      - name: Installation .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restauration des dependances
+        run: dotnet restore backend/AuditApi.csproj
+
+      - name: Compilation et publication du backend
+        run: |
+          dotnet publish backend/AuditApi.csproj \
+            --configuration Release \
+            --no-restore \
+            --output backend-publish
+
+      - name: Publication de l'artifact backend
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-build
+          path: backend-publish
+          if-no-files-found: error
+
+  # STAGE 3 - TESTS
+  tests:
+    name: Stage 3 - Tests et validation
+    runs-on: ubuntu-latest
+    needs: [frontend, backend]
+
+    steps:
+      - name: Installation .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Recuperation du frontend
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend-dist
+
+      - name: Recuperation du backend
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-build
+          path: backend-publish
+
+      - name: Test du build frontend
+        run: |
+          test -s frontend-dist/index.html
+          echo "Build frontend valide"
+
+      - name: Demarrage et tests de l'API
+        run: |
+          dotnet backend-publish/AuditApi.dll \
+            --urls http://127.0.0.1:5080 > api.log 2>&1 &
+
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:5080/api/health; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:5080/api/health \
+            | jq -e '.status == "ok"'
+
+          echo "Test du moteur de detection"
+
+          curl -fsS http://127.0.0.1:5080/api/audits/website/demo \
+            | jq -e '.findings | length >= 2'
+
+          echo "Tests executes avec succes"
