@@ -249,50 +249,118 @@ static class WebsiteAudit
     }
 
     // Module de détection basé sur des règles
+
     private static AuditFinding[] CheckHeaders(
         Uri url,
         HttpResponseMessage response)
     {
         var findings = new List<AuditFinding>();
 
-        // Détection de l'utilisation de HTTP
+        var isHtml = string.Equals(
+            response.Content.Headers.ContentType?.MediaType,
+            "text/html",
+            StringComparison.OrdinalIgnoreCase);
+
+        // 1. HTTPS
         if (url.Scheme == "http")
         {
             findings.Add(new AuditFinding(
                 "Page servie en HTTP",
-                "Élevée",
-                "Connexion HTTP",
-                "Configurer HTTPS avec un certificat TLS valide."
+                url.IsLoopback ? "Faible" : "Élevée",
+                url.IsLoopback
+                    ? "Connexion HTTP locale (développement)"
+                    : "Connexion HTTP",
+                "Configurer HTTPS avant la mise en production."
             ));
         }
-        // Détection de l'absence de HSTS sur HTTPS
+
+        // 2. HSTS
         else if (!response.Headers.Contains(
-                     "Strict-Transport-Security"))
+            "Strict-Transport-Security"))
         {
             findings.Add(new AuditFinding(
                 "En-tête HSTS absent",
                 "Moyenne",
                 "Strict-Transport-Security",
-                "Configurer progressivement HSTS après avoir vérifié HTTPS."
+                "Configurer progressivement HSTS après validation de HTTPS."
             ));
         }
 
-        // Détection de l'absence de CSP
-        if (response.Content.Headers.ContentType?.MediaType
-                == "text/html" &&
-            !response.Headers.Contains(
-                "Content-Security-Policy"))
+        // 3. Content-Security-Policy
+        if (isHtml && !response.Headers.Contains(
+            "Content-Security-Policy"))
         {
             findings.Add(new AuditFinding(
                 "Politique CSP absente",
                 "Moyenne",
                 "Content-Security-Policy",
-                "Configurer une politique CSP adaptée aux ressources de l'application."
+                "Tester une politique CSP adaptée à l'application."
+            ));
+        }
+
+        // 4. Protection contre le clickjacking
+        var hasFrameProtection =
+            response.Headers.TryGetValues(
+                "X-Frame-Options", out var frameOptions)
+            && frameOptions.Any(value =>
+                value.Equals("DENY",
+                    StringComparison.OrdinalIgnoreCase) ||
+                value.Equals("SAMEORIGIN",
+                    StringComparison.OrdinalIgnoreCase));
+
+        var hasFrameAncestors =
+            response.Headers.TryGetValues(
+                "Content-Security-Policy", out var policies)
+            && policies.Any(policy =>
+                policy.Split(';').Any(directive =>
+                    directive.TrimStart().StartsWith(
+                        "frame-ancestors ",
+                        StringComparison.OrdinalIgnoreCase)));
+
+        if (isHtml && !hasFrameProtection && !hasFrameAncestors)
+        {
+            findings.Add(new AuditFinding(
+                "Protection anti-clickjacking absente",
+                "Moyenne",
+                "X-Frame-Options / CSP frame-ancestors",
+                "Définir une politique frame-ancestors adaptée."
+            ));
+        }
+
+        // 5. Protection contre le MIME sniffing
+        var hasNoSniff =
+            response.Headers.TryGetValues(
+                "X-Content-Type-Options", out var contentOptions)
+            && contentOptions.Any(value =>
+                value.Trim().Equals(
+                    "nosniff",
+                    StringComparison.OrdinalIgnoreCase));
+
+        if (!hasNoSniff)
+        {
+            findings.Add(new AuditFinding(
+                "Protection MIME nosniff absente",
+                "Faible",
+                "X-Content-Type-Options",
+                "Configurer X-Content-Type-Options: nosniff."
+            ));
+        }
+
+        // 6. Referrer-Policy
+        if (isHtml &&
+            !response.Headers.Contains("Referrer-Policy"))
+        {
+            findings.Add(new AuditFinding(
+                "Politique Referrer-Policy absente",
+                "Faible",
+                "Referrer-Policy",
+                "Définir explicitement une politique de référent adaptée."
             ));
         }
 
         return findings.ToArray();
     }
+
 
     // Connexion sécurisée aux domaines publics
     private static async ValueTask<Stream> ConnectPublicAsync(
