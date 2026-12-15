@@ -48,7 +48,22 @@ static class WebsiteAudit
             });
         }
 
-        // Autorisation spécifique du test CharityConnect
+        var projectName = input.ProjectName?.Trim();
+
+        if (projectName is { Length: > 100 })
+        {
+            return Results.BadRequest(new
+            {
+                message = "Le nom dépasse 100 caractères."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(projectName))
+        {
+            projectName = url.AbsoluteUri;
+        }
+
+        // Autorisation spécifique des tests locaux
         var isLocalTest =
             configuration.GetValue<bool>("WebsiteAudit:AllowLocalTest") &&
             url.AbsoluteUri == "http://127.0.0.1:8081/";
@@ -117,9 +132,10 @@ static class WebsiteAudit
                     : "Redirection observée vers une autre page.";
 
                 return Results.Ok(new WebsiteReport(
-                    url.AbsoluteUri,
+                    projectName,
                     [],
-                    message));
+                    message,
+                    url.AbsoluteUri));
             }
 
             if (!response.IsSuccessStatusCode)
@@ -135,13 +151,16 @@ static class WebsiteAudit
 
             // Génération des recommandations par IA
             var report = await GenerateRecommendationsAsync(
-                url.AbsoluteUri,
+                projectName,
                 findings,
                 $"Réponse HTTP {status}.",
                 configuration,
                 cancellationToken);
 
-            return Results.Ok(report);
+            return Results.Ok(report with
+            {
+                TargetUrl = url.AbsoluteUri
+            });
         }
         catch (OperationCanceledException)
             when (!cancellationToken.IsCancellationRequested)
@@ -423,10 +442,11 @@ static class WebsiteAudit
     }
 }
 
-record WebsiteAuditRequest(string? Url);
+record WebsiteAuditRequest(string? Url, string? ProjectName = null);
 
 record WebsiteReport(
     string ProjectName,
     AuditFinding[] Findings,
-    string Summary
+    string Summary,
+    string? TargetUrl = null
 );

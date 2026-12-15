@@ -14,6 +14,7 @@ type Finding = {
 
 type Report = {
   projectName: string;
+  targetUrl?: string;
   summary?: string;
   findings: Finding[];
 };
@@ -101,6 +102,7 @@ function App() {
   >('website');
 
   const [url, setUrl] = useState('');
+  const [websiteName, setWebsiteName] = useState('');
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
 
@@ -181,6 +183,11 @@ function App() {
     setFilter('all');
     setIsHistorical(false);
 
+    if (mode === 'website' && !demo && !websiteName.trim()) {
+      setError("Saisis le nom de l'application.");
+      return;
+    }
+
     if (mode === 'configuration' && !name.trim()) {
       setError('Saisis un nom de projet.');
       return;
@@ -224,7 +231,8 @@ function App() {
 
               body: isWebsite
                 ? JSON.stringify({
-                    url: url.trim()
+                    url: url.trim(),
+                    projectName: websiteName.trim()
                   })
                 : file ??
                   JSON.stringify({
@@ -638,6 +646,22 @@ function App() {
               {mode === 'website' ? (
                 <>
 
+                  <label htmlFor="website-name">
+                    Nom de l'application
+                  </label>
+
+                  <input
+                    id="website-name"
+                    value={websiteName}
+                    required
+                    maxLength={100}
+                    disabled={pending}
+                    placeholder="Ex. Layali Lounge"
+                    onChange={event =>
+                      setWebsiteName(event.target.value)
+                    }
+                  />
+
                   <label htmlFor="website-url">
                     URL du site autorisé
                   </label>
@@ -766,6 +790,12 @@ function App() {
                 {report && (
                   <p className="muted">
                     {report.projectName}
+                  </p>
+                )}
+
+                {report?.targetUrl && (
+                  <p className="muted">
+                    {report.targetUrl}
                   </p>
                 )}
 
