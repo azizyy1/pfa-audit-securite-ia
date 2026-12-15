@@ -10,3 +10,9 @@ obj/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+
+# Base de données SQLite
+*.db
+*.db-shm
+*.db-wal
+*.db-journal

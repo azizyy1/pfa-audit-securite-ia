@@ -1,7 +1,9 @@
 
 import { createRoot } from 'react-dom/client';
 import { useState, type FormEvent } from 'react';
+import AuditHistory from './AuditHistory';
 import './styles.css';
+import ExportPdf from './ExportPdf';
 
 type Finding = {
   title: string;
@@ -34,7 +36,8 @@ function severityClass(severity: string) {
   return 'unknown';
 }
 
-// Affichage structuré des recommandations Foundry
+// Recommandations structurées de Microsoft Foundry
+
 function Recommendation({ text }: { text: string }) {
   const sections = text.split(
     /(?:^|\s+)(?=[1-5]\.\s*(?:DESCRIPTION|RISQUE|SOLUTION|EXEMPLE DE CORRECTION|V[ÉE]RIFICATION)\b)/i
@@ -48,7 +51,10 @@ function Recommendation({ text }: { text: string }) {
         );
 
         return (
-          <div className="recommendation-section" key={index}>
+          <div
+            className="recommendation-section"
+            key={index}
+          >
             {match ? (
               <>
                 <h4>{match[1]}</h4>
@@ -64,7 +70,8 @@ function Recommendation({ text }: { text: string }) {
   );
 }
 
-// Composant statistique
+// Cartes statistiques
+
 function StatCard({
   label,
   value,
@@ -86,6 +93,9 @@ function StatCard({
 }
 
 function App() {
+
+  // États du formulaire
+
   const [mode, setMode] = useState<
     'website' | 'configuration'
   >('website');
@@ -93,6 +103,7 @@ function App() {
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
+
   const [isDemo, setIsDemo] = useState(false);
 
   const [report, setReport] =
@@ -102,6 +113,14 @@ function App() {
   const [pending, setPending] = useState(false);
 
   const [filter, setFilter] = useState('all');
+
+  // États de l'historique SQLite
+
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+
+  const [isHistorical, setIsHistorical] = useState(false);
+
+  // Calcul des statistiques
 
   const findings = report?.findings ?? [];
 
@@ -124,6 +143,8 @@ function App() {
   const percentage = (value: number) =>
     total ? (value / total) * 100 : 0;
 
+  // Graphique dynamique
+
   const distribution = total
     ? `conic-gradient(
         #dc2626 0% ${percentage(high)}%,
@@ -144,7 +165,8 @@ function App() {
       'Recommandations générées via Microsoft Foundry.'
     ) ?? false;
 
-  // Requête d'audit
+  // Lancement d'un nouvel audit
+
   async function submit(
     event: FormEvent<HTMLFormElement>
   ) {
@@ -157,6 +179,7 @@ function App() {
     setError('');
     setReport(null);
     setFilter('all');
+    setIsHistorical(false);
 
     if (mode === 'configuration' && !name.trim()) {
       setError('Saisis un nom de projet.');
@@ -194,11 +217,15 @@ function App() {
           ? undefined
           : {
               method: 'POST',
+
               headers: {
                 'Content-Type': 'application/json'
               },
+
               body: isWebsite
-                ? JSON.stringify({ url: url.trim() })
+                ? JSON.stringify({
+                    url: url.trim()
+                  })
                 : file ??
                   JSON.stringify({
                     projectName: name.trim()
@@ -219,8 +246,14 @@ function App() {
         return;
       }
 
-      setReport(await response.json() as Report);
+      const data = await response.json() as Report;
+
+      setReport(data);
+
       setIsDemo(demo || (!isWebsite && !file));
+
+      // Actualisation de l'historique
+      setHistoryRefresh(previous => previous + 1);
 
     } catch {
       setError(
@@ -231,13 +264,63 @@ function App() {
     }
   }
 
+  // Ouverture d'un rapport enregistré dans SQLite
+
+  async function openHistoryReport(id: number) {
+    setPending(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        `/api/audits/history/${id}`
+      );
+
+      if (!response.ok) {
+        throw new Error('Rapport indisponible');
+      }
+
+      const data = await response.json();
+
+      setReport(data.report as Report);
+
+      setMode(
+        data.auditType === 'Site web' ||
+        data.auditType === 'Démonstration web'
+          ? 'website'
+          : 'configuration'
+      );
+
+      setIsDemo(
+        data.auditType.startsWith('Démonstration')
+      );
+
+      setIsHistorical(true);
+      setFilter('all');
+
+      window.location.hash = 'report';
+
+    } catch {
+      setError(
+        "Impossible d'ouvrir le rapport enregistré."
+      );
+
+      window.location.hash = 'new-audit';
+
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <div className="app-shell">
 
       {/* Navigation latérale */}
+
       <aside className="sidebar">
+
         <div className="brand">
           <div className="brand-icon">A</div>
+
           <div>
             <strong>Audit IA</strong>
             <small>Sécurité applicative</small>
@@ -245,7 +328,10 @@ function App() {
         </div>
 
         <nav aria-label="Navigation principale">
-          <span className="nav-label">ESPACE DE TRAVAIL</span>
+
+          <span className="nav-label">
+            ESPACE DE TRAVAIL
+          </span>
 
           <a href="#dashboard" className="nav-link">
             <span aria-hidden="true">▦</span>
@@ -261,22 +347,35 @@ function App() {
             <span aria-hidden="true">▤</span>
             Rapport d'audit
           </a>
+
+          <a href="#history" className="nav-link">
+            <span aria-hidden="true">◷</span>
+            Historique des audits
+          </a>
+
         </nav>
 
         <div className="sidebar-bottom">
           <div className="project-info">
+
             <div className="project-avatar">HA</div>
+
             <div>
               <strong>Projet PFA</strong>
               <small>EMSI</small>
             </div>
+
           </div>
         </div>
+
       </aside>
 
       {/* Espace principal */}
+
       <div className="workspace">
+
         <header className="topbar">
+
           <div>
             <span className="breadcrumb">
               Espace de travail / Sécurité
@@ -289,28 +388,38 @@ function App() {
                 foundryUsed ? 'connected' : ''
               }`}
             />
+
             GPT-4.1 mini
           </div>
+
         </header>
 
         <main id="dashboard">
 
+          {/* Titre */}
+
           <div className="page-heading">
             <div>
               <h1>Tableau de bord</h1>
+
               <p>
                 Analyse de sécurité applicative assistée
                 par intelligence artificielle.
               </p>
             </div>
 
-            <a href="#new-audit" className="primary-link">
+            <a
+              href="#new-audit"
+              className="primary-link"
+            >
               + Nouvel audit
             </a>
           </div>
 
           {/* Statistiques */}
+
           <div className="stats-grid">
+
             <StatCard
               label="Constats détectés"
               value={report ? total : '—'}
@@ -338,30 +447,40 @@ function App() {
               color="low"
               symbol="✓"
             />
+
           </div>
 
-          {/* Graphique et statut de l'audit */}
+          {/* Graphique et dernier rapport */}
+
           <div className="overview-grid">
 
             <section className="panel">
+
               <h2>Répartition des constats</h2>
+
               <p className="muted">
-                Dernier rapport généré
+                {isHistorical
+                  ? 'Rapport sélectionné'
+                  : 'Dernier rapport généré'}
               </p>
 
               <div className="chart-layout">
+
                 <div
                   className="donut"
                   style={{ background: distribution }}
                   role="img"
                   aria-label={
                     report
-                      ? `${total} constats : ${high} élevés ou critiques, ${medium} moyens, ${low} faibles`
+                      ? `${total} constats : ${high} élevés ou critiques, ${medium} moyens, ${low} faibles, ${unknown} autres`
                       : 'Aucun audit effectué'
                   }
                 >
                   <div className="donut-center">
-                    <strong>{report ? total : '—'}</strong>
+                    <strong>
+                      {report ? total : '—'}
+                    </strong>
+
                     <span>Constats</span>
                   </div>
                 </div>
@@ -395,16 +514,28 @@ function App() {
                   )}
 
                 </div>
+
               </div>
+
             </section>
 
+            {/* Dernier audit ou rapport historique */}
+
             <section className="panel">
-              <h2>Dernier audit</h2>
+
+              <h2>
+                {isHistorical
+                  ? 'Rapport sélectionné'
+                  : 'Dernier audit'}
+              </h2>
 
               {report ? (
                 <div className="audit-status">
+
                   <span className="success-label">
-                    Rapport généré
+                    {isHistorical
+                      ? 'Rapport enregistré'
+                      : 'Rapport généré'}
                   </span>
 
                   <h3>{report.projectName}</h3>
@@ -421,31 +552,50 @@ function App() {
                     <p>{report.summary}</p>
                   )}
 
-                  <a className="text-link" href="#report">
+                  <a
+                    className="text-link"
+                    href="#report"
+                  >
                     Consulter le rapport →
                   </a>
+
                 </div>
               ) : (
                 <div className="empty-state">
+
                   <span className="empty-icon">▤</span>
+
                   <h3>Aucun rapport disponible</h3>
+
                   <p>
-                    Lance un audit pour afficher ses résultats.
+                    Lance un audit ou consulte un rapport
+                    dans l'historique.
                   </p>
+
                 </div>
               )}
+
             </section>
 
           </div>
 
-          {/* Formulaire */}
-          <section id="new-audit" className="panel">
+          {/* Formulaire d'audit */}
+
+          <section
+            id="new-audit"
+            className="panel"
+          >
+
             <div className="section-heading">
               <div>
+
                 <h2>Nouvel audit de sécurité</h2>
+
                 <p className="muted">
-                  Analyse un site autorisé ou une configuration JSON.
+                  Analyse un site autorisé ou une
+                  configuration JSON.
                 </p>
+
               </div>
             </div>
 
@@ -460,6 +610,7 @@ function App() {
                 value={mode}
                 disabled={pending}
                 onChange={event => {
+
                   setMode(
                     event.target.value === 'website'
                       ? 'website'
@@ -469,8 +620,11 @@ function App() {
                   setReport(null);
                   setError('');
                   setFilter('all');
+                  setIsHistorical(false);
+
                 }}
               >
+
                 <option value="website">
                   Site web
                 </option>
@@ -478,10 +632,12 @@ function App() {
                 <option value="configuration">
                   Configuration JSON
                 </option>
+
               </select>
 
               {mode === 'website' ? (
                 <>
+
                   <label htmlFor="website-url">
                     URL du site autorisé
                   </label>
@@ -498,9 +654,11 @@ function App() {
                       setUrl(event.target.value)
                     }
                   />
+
                 </>
               ) : (
                 <>
+
                   <label htmlFor="project-name">
                     Nom du projet
                   </label>
@@ -534,16 +692,24 @@ function App() {
                   />
 
                   <small>
-                    Sans fichier, un rapport fictif sera généré.
+                    Sans fichier, un rapport fictif
+                    sera généré.
                   </small>
+
                 </>
               )}
 
               <div className="form-actions">
-                <button type="submit" disabled={pending}>
+
+                <button
+                  type="submit"
+                  disabled={pending}
+                >
+
                   {pending
-                    ? 'Analyse en cours…'
+                    ? 'Traitement en cours…'
                     : 'Lancer l’audit'}
+
                 </button>
 
                 {mode === 'website' && (
@@ -557,14 +723,19 @@ function App() {
                     Essayer la démo
                   </button>
                 )}
+
               </div>
 
             </form>
 
             {pending && (
-              <div className="loading-message" role="status">
+              <div
+                className="loading-message"
+                role="status"
+              >
                 <span className="spinner" />
-                Analyse et génération des recommandations…
+
+                Traitement de la demande en cours…
               </div>
             )}
 
@@ -573,9 +744,11 @@ function App() {
                 {error}
               </p>
             )}
+
           </section>
 
           {/* Rapport détaillé */}
+
           <section
             id="report"
             className="panel"
@@ -584,14 +757,18 @@ function App() {
           >
 
             <div className="section-heading">
+
               <div>
+
                 <h2>Rapport de sécurité</h2>
+                {report && <ExportPdf report={report} />}
 
                 {report && (
                   <p className="muted">
                     {report.projectName}
                   </p>
                 )}
+
               </div>
 
               {report && (
@@ -603,32 +780,58 @@ function App() {
                     setFilter(event.target.value)
                   }
                 >
+
                   <option value="all">
                     Toutes les gravités
                   </option>
+
                   <option value="high">
                     Élevée / critique
                   </option>
-                  <option value="medium">Moyenne</option>
-                  <option value="low">Faible</option>
-                  <option value="unknown">Autre</option>
+
+                  <option value="medium">
+                    Moyenne
+                  </option>
+
+                  <option value="low">
+                    Faible
+                  </option>
+
+                  <option value="unknown">
+                    Autre
+                  </option>
+
                 </select>
               )}
+
             </div>
 
             {!report ? (
               <div className="empty-state">
+
                 <span className="empty-icon">▤</span>
+
                 <h3>Aucun rapport disponible</h3>
+
                 <p>
-                  Les résultats de ton audit apparaîtront ici.
+                  Les résultats de ton audit
+                  apparaîtront ici.
                 </p>
+
               </div>
             ) : (
               <>
+
                 {isDemo && (
                   <p className="demo-notice">
                     Rapport de démonstration
+                  </p>
+                )}
+
+                {isHistorical && (
+                  <p className="demo-notice">
+                    Rapport consulté depuis l'historique
+                    SQLite.
                   </p>
                 )}
 
@@ -655,13 +858,18 @@ function App() {
                       finding.severity
                     )}`}
                   >
+
                     <summary>
+
                       <div className="finding-title">
+
                         <span className="finding-dot" />
+
                         <div>
                           <h3>{finding.title}</h3>
                           <small>{finding.location}</small>
                         </div>
+
                       </div>
 
                       <span
@@ -673,26 +881,43 @@ function App() {
                       </span>
 
                       <span className="chevron">⌄</span>
+
                     </summary>
 
                     <div className="finding-content">
+
                       <h4>Recommandation</h4>
 
                       <Recommendation
                         text={finding.recommendation}
                       />
+
                     </div>
+
                   </details>
                 ))}
+
               </>
             )}
+
           </section>
+
+          {/* Historique SQLite */}
+
+          <AuditHistory
+            refreshKey={historyRefresh}
+            pending={pending}
+            onOpen={openHistoryReport}
+          />
 
           <footer>
             Audit IA · Projet de fin d'année · EMSI
           </footer>
+
         </main>
+
       </div>
+
     </div>
   );
 }

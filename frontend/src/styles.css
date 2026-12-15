@@ -867,3 +867,61 @@ footer {
     animation: none;
   }
 }
+
+.history-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.history-table th {
+  background: #f8fafc;
+  padding: 15px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.history-table td {
+  padding: 16px 15px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.history-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.history-count {
+  display: inline-block;
+  padding: 5px 12px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 20px;
+}
+.export-pdf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  margin: 15px 0;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.export-pdf-button:hover {
+  background: #1d4ed8;
+}
