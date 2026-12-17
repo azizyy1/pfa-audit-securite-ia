@@ -22,6 +22,13 @@ static class AuditHistoryService
 
         var history = report switch
         {
+            SourceCodeReport source => new AuditHistory
+            {
+                ProjectName = source.ProjectName,
+                FindingsCount = source.Findings.Length,
+                AuditType = "Code source (SAST)"
+            },
+
             WebsiteReport website => new AuditHistory
             {
                 ProjectName = website.ProjectName,

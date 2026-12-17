@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   # STAGE 1 - FRONTEND
+
   frontend:
     name: Stage 1 - Frontend React
     runs-on: ubuntu-latest
@@ -45,6 +46,7 @@ jobs:
           if-no-files-found: error
 
   # STAGE 2 - BACKEND
+
   backend:
     name: Stage 2 - Backend ASP.NET Core
     runs-on: ubuntu-latest
@@ -61,7 +63,7 @@ jobs:
       - name: Restauration des dependances
         run: dotnet restore backend/AuditApi.csproj
 
-      - name: Compilation et publication du backend
+      - name: Compilation et publication
         run: |
           dotnet publish backend/AuditApi.csproj \
             --configuration Release \
@@ -76,6 +78,7 @@ jobs:
           if-no-files-found: error
 
   # STAGE 3 - TESTS
+
   tests:
     name: Stage 3 - Tests et validation
     runs-on: ubuntu-latest
@@ -99,32 +102,123 @@ jobs:
           name: backend-build
           path: backend-publish
 
-      - name: Test du build frontend
+      - name: Verification du build frontend
         run: |
           test -s frontend-dist/index.html
           echo "Build frontend valide"
 
       - name: Demarrage et tests de l'API
+        shell: bash
+
+        env:
+          Foundry__ApiKey: ""
+          Foundry__Endpoint: ""
+          Foundry__Deployment: ""
+
         run: |
+          set -euo pipefail
+
           dotnet backend-publish/AuditApi.dll \
             --urls http://127.0.0.1:5080 > api.log 2>&1 &
 
           API_PID=$!
+
           trap 'kill "$API_PID" 2>/dev/null || true' EXIT
 
+          BASE_URL="http://127.0.0.1:5080"
+
+          # Attente du demarrage
+
           for i in {1..30}; do
-            if curl -fsS http://127.0.0.1:5080/api/health; then
+            if curl -fsS "$BASE_URL/api/health"; then
               break
             fi
             sleep 1
           done
 
-          curl -fsS http://127.0.0.1:5080/api/health \
+          # TEST 1 - Sante de l'API
+
+          echo "TEST 1 : API Health"
+
+          curl -fsS "$BASE_URL/api/health" \
             | jq -e '.status == "ok"'
 
-          echo "Test du moteur de detection"
+          # TEST 2 - Audit web
 
-          curl -fsS http://127.0.0.1:5080/api/audits/website/demo \
+          echo "TEST 2 : Audit web"
+
+          curl -fsS "$BASE_URL/api/audits/website/demo" \
             | jq -e '.findings | length >= 2'
 
-          echo "Tests executes avec succes"
+          # TEST 3 - SAST avec secrets fictifs
+
+          echo "TEST 3 : Detection SAST"
+
+          cat > /tmp/sast-test.cs <<'EOF'
+          class Test
+          {
+              string password = "FAKE_PASSWORD";
+              string apiKey = "FAKE_API_KEY";
+          }
+          EOF
+
+          curl -fsS -X POST \
+            "$BASE_URL/api/audits/source-code?projectName=CI-SAST&fileName=sast-test.cs" \
+            -H 'Content-Type: text/plain' \
+            --data-binary @/tmp/sast-test.cs \
+            > /tmp/sast-result.json
+
+          jq -e '
+            (.projectName == "CI-SAST") and
+            (.findings | length == 2) and
+            (all(.findings[]; .severity == "Élevée"))
+          ' /tmp/sast-result.json
+
+          # TEST 4 - SAST sans constat attendu
+
+          echo "TEST 4 : Fichier sans secret"
+
+          cat > /tmp/clean-test.cs <<'EOF'
+          class Clean
+          {
+              int count = 10;
+              string name = "Demo";
+          }
+          EOF
+
+          curl -fsS -X POST \
+            "$BASE_URL/api/audits/source-code?projectName=CI-Clean&fileName=clean-test.cs" \
+            -H 'Content-Type: text/plain' \
+            --data-binary @/tmp/clean-test.cs \
+            | jq -e '.findings | length == 0'
+
+          # TEST 5 - Format non autorise
+
+          echo "TEST 5 : Validation du format"
+
+          STATUS=$(curl -sS \
+            -o /tmp/invalid-result.json \
+            -w '%{http_code}' \
+            -X POST \
+            "$BASE_URL/api/audits/source-code?projectName=CI-Invalid&fileName=test.exe" \
+            -H 'Content-Type: text/plain' \
+            --data-binary 'test')
+
+          test "$STATUS" = "400"
+
+          # TEST 6 - Historique SQLite
+
+          echo "TEST 6 : Historique des audits"
+
+          curl -fsS "$BASE_URL/api/audits/history" \
+            | jq -e 'any(.[]; .projectName == "CI-SAST" and .auditType == "Code source (SAST)" and .findingsCount == 2)'
+
+          echo "Tous les tests sont passes"
+
+      - name: Publication des logs en cas d'erreur
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-logs
+          path: api.log
+          if-no-files-found: ignore

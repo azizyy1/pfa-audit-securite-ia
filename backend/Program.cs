@@ -67,6 +67,11 @@ audits.MapPost(
     "/configuration",
     ConfigurationAudit.Analyze);
 
+// Audit statique du code source (SAST)
+audits.MapPost(
+    "/source-code",
+    SourceCodeAudit.Analyze);
+
 // Audit web
 audits.MapPost(
     "/website",

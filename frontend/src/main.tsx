@@ -15,6 +15,7 @@ type Finding = {
 type Report = {
   projectName: string;
   targetUrl?: string;
+  fileName?: string;
   summary?: string;
   findings: Finding[];
 };
@@ -98,7 +99,7 @@ function App() {
   // États du formulaire
 
   const [mode, setMode] = useState<
-    'website' | 'configuration'
+    'website' | 'configuration' | 'source'
   >('website');
 
   const [url, setUrl] = useState('');
@@ -188,7 +189,7 @@ function App() {
       return;
     }
 
-    if (mode === 'configuration' && !name.trim()) {
+    if (mode !== 'website' && !name.trim()) {
       setError('Saisis un nom de projet.');
       return;
     }
@@ -202,6 +203,23 @@ function App() {
       return;
     }
 
+    if (mode === 'source') {
+      if (!file) {
+        setError('Sélectionne un fichier de code source.');
+        return;
+      }
+
+      if (!/\.(cs|java|js|jsx|ts|tsx|py|php)$/i.test(file.name)) {
+        setError('Type de fichier non autorisé.');
+        return;
+      }
+
+      if (file.size > 256 * 1024) {
+        setError('Le fichier dépasse 256 Kio.');
+        return;
+      }
+    }
+
     setPending(true);
 
     try {
@@ -211,6 +229,12 @@ function App() {
         ? '/api/audits/website/demo'
         : isWebsite
           ? '/api/audits/website'
+          : mode === 'source'
+            ? '/api/audits/source-code?' +
+              new URLSearchParams({
+                projectName: name.trim(),
+                fileName: file!.name
+              })
           : file
             ? '/api/audits/configuration?' +
               new URLSearchParams({
@@ -226,7 +250,9 @@ function App() {
               method: 'POST',
 
               headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': mode === 'source'
+                  ? 'text/plain'
+                  : 'application/json'
               },
 
               body: isWebsite
@@ -292,10 +318,12 @@ function App() {
       setReport(data.report as Report);
 
       setMode(
-        data.auditType === 'Site web' ||
-        data.auditType === 'Démonstration web'
-          ? 'website'
-          : 'configuration'
+        data.auditType === 'Code source (SAST)'
+          ? 'source'
+          : data.auditType === 'Site web' ||
+            data.auditType === 'Démonstration web'
+            ? 'website'
+            : 'configuration'
       );
 
       setIsDemo(
@@ -553,7 +581,9 @@ function App() {
                       ? 'Audit de démonstration'
                       : mode === 'website'
                         ? 'Audit de site web'
-                        : 'Audit de configuration'}
+                        : report.fileName
+                          ? 'Audit du code source (SAST)'
+                          : 'Audit de configuration'}
                   </p>
 
                   {report.summary && (
@@ -600,8 +630,8 @@ function App() {
                 <h2>Nouvel audit de sécurité</h2>
 
                 <p className="muted">
-                  Analyse un site autorisé ou une
-                  configuration JSON.
+                  Analyse un site autorisé, une
+                  configuration JSON ou du code source.
                 </p>
 
               </div>
@@ -622,8 +652,12 @@ function App() {
                   setMode(
                     event.target.value === 'website'
                       ? 'website'
-                      : 'configuration'
+                      : event.target.value === 'source'
+                        ? 'source'
+                        : 'configuration'
                   );
+
+                  setFile(null);
 
                   setReport(null);
                   setError('');
@@ -639,6 +673,10 @@ function App() {
 
                 <option value="configuration">
                   Configuration JSON
+                </option>
+
+                <option value="source">
+                  Code source (SAST)
                 </option>
 
               </select>
@@ -700,13 +738,21 @@ function App() {
                   />
 
                   <label htmlFor="configuration">
-                    Fichier JSON (64 Kio maximum)
+                    {mode === 'source'
+                      ? 'Fichier de code source (256 Kio maximum)'
+                      : 'Fichier JSON (64 Kio maximum)'}
                   </label>
 
                   <input
                     id="configuration"
                     type="file"
-                    accept=".json,application/json"
+                    key={mode}
+                    required={mode === 'source'}
+                    accept={
+                      mode === 'source'
+                        ? '.cs,.java,.js,.jsx,.ts,.tsx,.py,.php'
+                        : '.json,application/json'
+                    }
                     disabled={pending}
                     onChange={event =>
                       setFile(
@@ -716,8 +762,9 @@ function App() {
                   />
 
                   <small>
-                    Sans fichier, un rapport fictif
-                    sera généré.
+                    {mode === 'source'
+                      ? 'Formats autorisés : C#, Java, JavaScript, TypeScript, Python et PHP.'
+                      : 'Sans fichier, un rapport fictif sera généré.'}
                   </small>
 
                 </>
@@ -790,6 +837,12 @@ function App() {
                 {report && (
                   <p className="muted">
                     {report.projectName}
+                  </p>
+                )}
+
+                {report?.fileName && (
+                  <p className="muted">
+                    Fichier analysé : {report.fileName}
                   </p>
                 )}
 

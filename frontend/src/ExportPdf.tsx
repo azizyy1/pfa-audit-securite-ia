@@ -11,6 +11,7 @@ type Finding = {
 type Report = {
   projectName: string;
   targetUrl?: string;
+  fileName?: string;
   summary?: string;
   findings: Finding[];
 };
@@ -118,6 +119,10 @@ export default function ExportPdf({
       );
 
       paragraph(`Application : ${report.projectName}`);
+
+      if (report.fileName) {
+        paragraph(`Fichier analysé : ${report.fileName}`);
+      }
 
       if (report.targetUrl) {
         paragraph(`URL auditée : ${report.targetUrl}`);
