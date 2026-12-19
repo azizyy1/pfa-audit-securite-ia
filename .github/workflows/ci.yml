@@ -1,34 +1,287 @@
-name: CI React et .NET
+name: CI - Frontend, Backend et Tests
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "feat/**"
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
+  # STAGE 1 - FRONTEND
+
   frontend:
+    name: Stage 1 - Frontend React
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: frontend
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Recuperation du code
+        uses: actions/checkout@v4
+
+      - name: Installation Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
+
+      - name: Installation des dependances
+        run: npm ci
+      - name: Audit de securite npm
+        run: npm audit --audit-level=moderate
+
+      - name: Compilation du frontend
+        run: npm run build
+
+      - name: Publication de l'artifact frontend
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/dist
+          if-no-files-found: error
+
+  # STAGE 2 - BACKEND
 
   backend:
+    name: Stage 2 - Backend ASP.NET Core
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Recuperation du code
+        uses: actions/checkout@v4
+
+      - name: Installation .NET
+        uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-      - run: dotnet build backend/AuditApi.csproj --configuration Release
+          dotnet-version: "10.0.x"
+
+      - name: Restauration et audit de securite NuGet
+        run: >
+          dotnet restore backend/AuditApi.csproj
+          -p:NuGetAudit=true
+          -p:NuGetAuditMode=all
+          '-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1900%3BNU1905'
+
+      - name: Compilation et publication
+        run: |
+          dotnet publish backend/AuditApi.csproj \
+            --configuration Release \
+            --no-restore \
+            --output backend-publish
+
+      - name: Publication de l'artifact backend
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-build
+          path: backend-publish
+          if-no-files-found: error
+
+  # STAGE 3 - TESTS
+
+  tests:
+    name: Stage 3 - Tests et validation
+    runs-on: ubuntu-latest
+    needs: [frontend, backend]
+
+    steps:
+      - name: Installation .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Recuperation du frontend
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend-dist
+
+      - name: Recuperation du backend
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-build
+          path: backend-publish
+
+      - name: Verification du build frontend
+        run: |
+          test -s frontend-dist/index.html
+          echo "Build frontend valide"
+
+      - name: Demarrage et tests de l'API
+        shell: bash
+
+        env:
+          Foundry__ApiKey: ""
+          Foundry__Endpoint: ""
+          Foundry__Deployment: ""
+
+        run: |
+          set -euo pipefail
+
+          dotnet backend-publish/AuditApi.dll \
+            --urls http://127.0.0.1:5080 > api.log 2>&1 &
+
+          API_PID=$!
+
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+
+          BASE_URL="http://127.0.0.1:5080"
+
+          # Attente du demarrage
+
+          for i in {1..30}; do
+            if curl -fsS "$BASE_URL/api/health"; then
+              break
+            fi
+            sleep 1
+          done
+
+          # TEST 1 - Sante de l'API
+
+          echo "TEST 1 : API Health"
+
+          curl -fsS "$BASE_URL/api/health" \
+            | jq -e '.status == "ok"'
+
+          # TEST 2 - Audit web
+
+          echo "TEST 2 : Audit web"
+
+          curl -fsS "$BASE_URL/api/audits/website/demo" \
+            | jq -e '.findings | length >= 2'
+
+          # TEST 3 - SAST avec secrets fictifs
+
+          echo "TEST 3 : Detection SAST"
+
+          cat > /tmp/sast-test.cs <<'EOF'
+          class Test
+          {
+              string password = "FAKE_PASSWORD";
+              string apiKey = "FAKE_API_KEY";
+          }
+          EOF
+
+          curl -fsS -X POST \
+            "$BASE_URL/api/audits/source-code?projectName=CI-SAST&fileName=sast-test.cs" \
+            -H 'Content-Type: text/plain' \
+            --data-binary @/tmp/sast-test.cs \
+            > /tmp/sast-result.json
+
+          jq -e '
+            (.projectName == "CI-SAST") and
+            (.findings | length == 2) and
+            (all(.findings[]; .severity == "Élevée"))
+          ' /tmp/sast-result.json
+
+          # TEST 4 - SAST sans constat attendu
+
+          echo "TEST 4 : Fichier sans secret"
+
+          cat > /tmp/clean-test.cs <<'EOF'
+          class Clean
+          {
+              int count = 10;
+              string name = "Demo";
+          }
+          EOF
+
+          curl -fsS -X POST \
+            "$BASE_URL/api/audits/source-code?projectName=CI-Clean&fileName=clean-test.cs" \
+            -H 'Content-Type: text/plain' \
+            --data-binary @/tmp/clean-test.cs \
+            | jq -e '.findings | length == 0'
+
+          # TEST 5 - Format non autorise
+
+          echo "TEST 5 : Validation du format"
+
+          STATUS=$(curl -sS \
+            -o /tmp/invalid-result.json \
+            -w '%{http_code}' \
+            -X POST \
+            "$BASE_URL/api/audits/source-code?projectName=CI-Invalid&fileName=test.exe" \
+            -H 'Content-Type: text/plain' \
+            --data-binary 'test')
+
+          test "$STATUS" = "400"
+
+          # TEST 6 - Historique SQLite
+
+          echo "TEST 6 : Historique des audits"
+
+          curl -fsS "$BASE_URL/api/audits/history" \
+            | jq -e 'any(.[]; .projectName == "CI-SAST" and .auditType == "Code source (SAST)" and .findingsCount == 2)'
+
+          echo "Tous les tests sont passes"
+
+      - name: Publication des logs en cas d'erreur
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-logs
+          path: api.log
+          if-no-files-found: ignore
+
+  # STAGE 4 - DEPLOIEMENT AZURE
+
+  deploy:
+    name: Stage 4 - Deploiement Azure
+    runs-on: ubuntu-latest
+    needs: [frontend, backend, tests]
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: azure-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Recuperation du frontend
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend-dist
+
+      - name: Recuperation du backend
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-build
+          path: backend-publish
+
+      - name: Assemblage de l'application
+        run: |
+          mkdir -p backend-publish/wwwroot
+          cp -R frontend-dist/. backend-publish/wwwroot/
+
+          test -f backend-publish/AuditApi.dll
+          test -f backend-publish/wwwroot/index.html
+
+      - name: Creation du package de deploiement
+        run: |
+          cd backend-publish
+          zip -qr ../deployment.zip . \
+            -x '*.db' '*.db-wal' '*.db-shm' '*.db-journal'
+
+      - name: Connexion securisee a Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploiement sur Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: pfa-audit-securite-ia-app
+          package: deployment.zip
