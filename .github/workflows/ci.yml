@@ -91,6 +91,9 @@ jobs:
     needs: [frontend, backend]
 
     steps:
+      - name: Recuperation du code
+        uses: actions/checkout@v4
+
       - name: Installation .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -117,7 +120,9 @@ jobs:
         shell: bash
 
         env:
-          Foundry__ApiKey: ""
+          WebsiteAudit__AllowLocalTest: "true"
+          WebsiteAudit__AllowedHosts: ""
+          Foundry__ApiKey: 
           Foundry__Endpoint: ""
           Foundry__Deployment: ""
 
@@ -218,6 +223,10 @@ jobs:
 
           curl -fsS "$BASE_URL/api/audits/history" \
             | jq -e 'any(.[]; .projectName == "CI-SAST" and .auditType == "Code source (SAST)" and .findingsCount == 2)'
+
+          echo "Tests automatises de regression web"
+
+          python3 evaluation/web_regression.py
 
           echo "Tous les tests sont passes"
 
