@@ -4,14 +4,29 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 // Configuration SQLite
-var databasePath = Path.Combine(
-    builder.Environment.ContentRootPath,
-    "audit.db");
+var databasePath =
+    builder.Configuration["Database:Path"]
+    ?? Path.Combine(
+        builder.Environment.ContentRootPath,
+        "audit.db");
+
+var databaseDirectory = Path.GetDirectoryName(
+    Path.GetFullPath(databasePath));
+
+Directory.CreateDirectory(databaseDirectory!);
+var backupPath =
+    builder.Configuration["Database:BackupPath"];
+
+SqliteBackupService.Restore(
+    databasePath,
+    backupPath);
 
 builder.Services.AddDbContext<AuditDbContext>(options =>
     options.UseSqlite($"Data Source={databasePath}"));
 
 var app = builder.Build();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 // Création de la base de données au démarrage
 using (var scope = app.Services.CreateScope())

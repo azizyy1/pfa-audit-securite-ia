@@ -68,7 +68,15 @@ static class AuditHistoryService
         db.Audits.Add(history);
 
         await db.SaveChangesAsync(
-            context.HttpContext.RequestAborted);
+    context.HttpContext.RequestAborted);
+
+        var appConfig = context.HttpContext
+    .RequestServices
+    .GetRequiredService<IConfiguration>();
+
+        SqliteBackupService.Backup(
+            db.Database.GetDbConnection().DataSource,
+            appConfig["Database:BackupPath"]);
 
         return result;
     }

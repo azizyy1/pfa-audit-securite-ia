@@ -377,7 +377,117 @@ static class WebsiteAudit
             ));
         }
 
-        return findings.ToArray();
+
+        // Analyse des cookies de session
+
+        if (response.Headers.TryGetValues(
+            "Set-Cookie", out var cookies))
+        {
+            foreach (var cookie in cookies)
+            {
+                var parts = cookie.Split(';');
+                var separator = parts[0].IndexOf('=');
+
+                if (separator <= 0)
+                    continue;
+
+                var cookieName =
+                    parts[0][..separator].Trim();
+
+                var isSessionCookie =
+                    cookieName.Contains(
+                        "session",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    cookieName.Contains(
+                        "auth",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    cookieName.Contains(
+                        "identity",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    cookieName.Contains(
+                        "token",
+                        StringComparison.OrdinalIgnoreCase);
+
+                if (!isSessionCookie)
+                    continue;
+
+                var attributes = parts
+                    .Skip(1)
+                    .Select(part => part.Trim())
+                    .ToArray();
+
+                var hasSecure = attributes.Any(attribute =>
+                    attribute.Equals(
+                        "Secure",
+                        StringComparison.OrdinalIgnoreCase));
+
+                var hasHttpOnly = attributes.Any(attribute =>
+                    attribute.Equals(
+                        "HttpOnly",
+                        StringComparison.OrdinalIgnoreCase));
+
+                var sameSite = attributes
+                    .Select(attribute => attribute.Split('=', 2))
+                    .FirstOrDefault(pair =>
+                        pair.Length == 2 &&
+                        pair[0].Trim().Equals(
+                            "SameSite",
+                            StringComparison.OrdinalIgnoreCase));
+
+                var sameSiteValue =
+                    sameSite?[1].Trim();
+
+                // Controle Secure
+
+                if (!hasSecure && url.Scheme == "https")
+                {
+                    findings.Add(new AuditFinding(
+                        "Cookie de session sans Secure",
+                        "Moyenne",
+                        "Set-Cookie - Secure",
+                        "Activer Secure pour les cookies de session."
+                    ));
+                }
+
+                // Controle HttpOnly
+
+                if (!hasHttpOnly)
+                {
+                    findings.Add(new AuditFinding(
+                        "Cookie de session sans HttpOnly",
+                        "Moyenne",
+                        "Set-Cookie - HttpOnly",
+                        "Verifier le role du cookie et activer HttpOnly pour les cookies de session."
+                    ));
+                }
+
+                // Controle SameSite
+
+                if (string.IsNullOrWhiteSpace(sameSiteValue))
+                {
+                    findings.Add(new AuditFinding(
+                        "Attribut SameSite non explicite",
+                        "Faible",
+                        "Set-Cookie - SameSite",
+                        "Definir une politique SameSite adaptee."
+                    ));
+                }
+                else if (sameSiteValue.Equals(
+                    "None",
+                    StringComparison.OrdinalIgnoreCase)
+                    && !hasSecure)
+                {
+                    findings.Add(new AuditFinding(
+                        "Cookie SameSite=None sans Secure",
+                        "Moyenne",
+                        "Set-Cookie - SameSite / Secure",
+                        "Associer SameSite=None a Secure lorsque necessaire."
+                    ));
+                }
+            }
+        }
+
+        return findings.Distinct().ToArray();
     }
 
 

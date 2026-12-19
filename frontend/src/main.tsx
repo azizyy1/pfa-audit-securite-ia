@@ -1,9 +1,11 @@
+import { calculateSecurityScore } from './securityScore';
 
 import { createRoot } from 'react-dom/client';
 import { useState, type FormEvent } from 'react';
 import AuditHistory from './AuditHistory';
 import './styles.css';
 import ExportPdf from './ExportPdf';
+import SecurityGauge from './SecurityGauge';
 
 type Finding = {
   title: string;
@@ -128,6 +130,10 @@ function App() {
   const findings = report?.findings ?? [];
 
   const total = findings.length;
+
+  const securityScore = report
+    ? calculateSecurityScore(report)
+    : null;
 
   const high = findings.filter(
     finding => severityClass(finding.severity) === 'high'
@@ -486,7 +492,15 @@ function App() {
 
           </div>
 
-          {/* Graphique et dernier rapport */}
+          
+
+          {securityScore !== null && report && (
+  <SecurityGauge
+    score={securityScore}
+    projectName={report.projectName}
+    findings={report.findings}
+  />
+)}
 
           <div className="overview-grid">
 

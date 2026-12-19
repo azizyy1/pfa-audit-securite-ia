@@ -1,3 +1,4 @@
+import { calculateSecurityScore } from './securityScore';
 
 import { jsPDF } from 'jspdf';
 
@@ -140,6 +141,27 @@ export default function ExportPdf({
 
       if (report.summary) {
         paragraph(report.summary);
+      }
+
+      const securityScore = calculateSecurityScore(report);
+
+      if (securityScore !== null) {
+        paragraph(
+        `Score indicatif de sécurité : ${securityScore}/100`,
+          16,
+          true
+        );
+
+        paragraph(
+          "Indicateur interne basé sur les constats enregistrés. " +
+          "Ne garantit pas l'absence de vulnérabilités.",
+          10
+        );
+
+        paragraph(
+          "Pénalités : critique 30, élevée 20, moyenne 10, faible 5.",
+          9
+        );
       }
 
       // Statistiques

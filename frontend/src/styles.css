@@ -1040,3 +1040,268 @@ footer {
     flex-wrap: wrap;
   }
 }
+
+/* Jauge interactive de sécurité */
+
+.gauge-card {
+  margin-bottom: 24px;
+  padding: 28px;
+}
+
+.gauge-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.gauge-heading h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.gauge-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px 0 24px;
+  gap: 18px;
+}
+
+.gauge-visual svg {
+  width: 100%;
+  max-width: 310px;
+}
+
+.gauge-progress {
+  transition: stroke-dasharray 0.4s ease,
+              stroke 0.3s ease;
+}
+
+.gauge-badge {
+  border-radius: 30px;
+  padding: 7px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.gauge-divider {
+  width: 100%;
+  height: 1px;
+  background: #e2e8f0;
+  margin: 8px 0 20px;
+}
+
+.gauge-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gauge-control-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px 40px 40px;
+  align-items: center;
+  gap: 12px;
+}
+
+.gauge-control-label {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.gauge-count {
+  font-size: 19px;
+  text-align: center;
+}
+
+.gauge-card .gauge-round-button {
+  width: 40px;
+  height: 40px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 24px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gauge-card .gauge-round-button:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.gauge-card .gauge-round-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.gauge-description {
+  margin: 24px 0 12px;
+  color: #64748b;
+  font-size: 15px;
+}
+
+.gauge-card .gauge-reset-button {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 30px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gauge-card .gauge-reset-button:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.gauge-simulation {
+  background: #eff6ff;
+  color: #2563eb;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.gauge-real-score {
+  padding: 12px;
+  background: #eff6ff;
+  border-radius: 8px;
+  color: #1d4ed8;
+  font-size: 13px;
+}
+
+@media (max-width: 480px) {
+  .gauge-card {
+    padding: 18px;
+  }
+
+  .gauge-control-row {
+    grid-template-columns: minmax(0, 1fr) 34px 30px 34px;
+    gap: 8px;
+  }
+
+  .gauge-card .gauge-round-button {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gauge-progress {
+    transition: none;
+  }
+}
+.gauge-result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.gauge-result-row strong {
+  font-size: 20px;
+  color: #1e293b;
+}
+
+.gauge-result-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 0 5px;
+  font-size: 17px;
+  color: #14243a;
+}
+
+/* Compact security score layout */
+
+.gauge-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  column-gap: 40px;
+  row-gap: 0;
+  padding: 24px 28px;
+  align-items: center;
+}
+
+.gauge-card > h2 {
+  grid-column: 1 / -1;
+  font-size: 20px;
+  margin: 0 0 6px;
+}
+
+.gauge-card > .muted {
+  grid-column: 1 / -1;
+  margin-bottom: 12px;
+}
+
+.gauge-card .gauge-visual {
+  grid-column: 1;
+  grid-row: 3 / span 5;
+  padding: 12px 0;
+  gap: 8px;
+}
+
+.gauge-card .gauge-visual svg {
+  max-width: 220px;
+  width: 100%;
+}
+
+.gauge-card .gauge-badge {
+  font-size: 12px;
+  padding: 7px 12px;
+}
+
+.gauge-card .gauge-divider {
+  display: none;
+}
+
+.gauge-card .gauge-result-row {
+  grid-column: 2;
+  padding: 12px 0;
+  font-size: 14px;
+}
+
+.gauge-card .gauge-result-row strong {
+  font-size: 16px;
+}
+
+.gauge-card .gauge-result-total {
+  grid-column: 2;
+  font-size: 14px;
+  padding: 14px 0;
+}
+
+.gauge-card .gauge-description {
+  grid-column: 1 / -1;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 14px;
+  margin: 14px 0 0;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .gauge-card {
+    display: block;
+    padding: 20px;
+  }
+
+  .gauge-card .gauge-visual {
+    margin-bottom: 16px;
+  }
+}
