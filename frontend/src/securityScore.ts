@@ -1,19 +1,28 @@
-
 type ScoreReport = {
   targetUrl?: string;
   summary?: string;
   findings: { severity: string }[];
 };
 
+export function isDemoScore(report: ScoreReport): boolean {
+  return /^Réponse HTTP simulée\./i.test(
+    report.summary ?? ''
+  );
+}
+
 export function calculateSecurityScore(
   report: ScoreReport
 ): number | null {
 
-  // Réservé aux audits web réussis.
-  if (
-    !report.targetUrl ||
-    !/Réponse HTTP 2[0-9]{2}\b/i.test(report.summary ?? '')
-  ) {
+  const isDemo = isDemoScore(report);
+
+  const isSuccessfulWebAudit =
+    !!report.targetUrl &&
+    /Réponse HTTP 2[0-9]{2}\b/i.test(
+      report.summary ?? ''
+    );
+
+  if (!isDemo && !isSuccessfulWebAudit) {
     return null;
   }
 

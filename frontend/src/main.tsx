@@ -1,4 +1,7 @@
-import { calculateSecurityScore } from './securityScore';
+import {
+  calculateSecurityScore,
+  isDemoScore
+} from './securityScore';
 
 import { createRoot } from 'react-dom/client';
 import { useState, type FormEvent } from 'react';
@@ -494,11 +497,12 @@ function App() {
 
           
 
-          {securityScore !== null && report && (
+         {securityScore !== null && report && (
   <SecurityGauge
     score={securityScore}
     projectName={report.projectName}
     findings={report.findings}
+    simulated={isDemoScore(report)}
   />
 )}
 
