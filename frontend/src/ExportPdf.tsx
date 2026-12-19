@@ -1,4 +1,7 @@
-import { calculateSecurityScore } from './securityScore';
+import {
+  calculateSecurityScore,
+  isDemoScore
+} from './securityScore';
 
 import { jsPDF } from 'jspdf';
 
@@ -147,7 +150,9 @@ export default function ExportPdf({
 
       if (securityScore !== null) {
         paragraph(
-        `Score indicatif de sécurité : ${securityScore}/100`,
+        `Score indicatif de sécurité${isDemoScore(report)
+  ? ' (simulé)'
+  : ''} : ${securityScore}/100`,
           16,
           true
         );

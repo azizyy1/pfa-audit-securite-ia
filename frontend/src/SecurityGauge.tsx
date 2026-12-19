@@ -3,12 +3,14 @@ type Props = {
   score: number;
   projectName: string;
   findings: { severity: string }[];
+  simulated?: boolean;
 };
 
 export default function SecurityGauge({
   score,
   projectName,
-  findings
+  findings,
+  simulated = false
 }: Props) {
 
   const color =
@@ -50,6 +52,12 @@ export default function SecurityGauge({
     <section className="panel gauge-card">
 
       <h2>Score indicatif de sécurité</h2>
+
+{simulated && (
+  <p className="muted">
+    Score simulé — Audit de démonstration
+  </p>
+)}
 
       <p className="muted">{projectName}</p>
 
