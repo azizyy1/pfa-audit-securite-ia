@@ -801,17 +801,6 @@ function App() {
 
                 </button>
 
-                {mode === 'website' && (
-                  <button
-                    id="website-demo"
-                    type="submit"
-                    className="secondary"
-                    formNoValidate
-                    disabled={pending}
-                  >
-                    Essayer la démo
-                  </button>
-                )}
 
               </div>
 

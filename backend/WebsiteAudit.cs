@@ -60,7 +60,7 @@ static class WebsiteAudit
 
         if (string.IsNullOrWhiteSpace(projectName))
         {
-            projectName = url.AbsoluteUri;
+            projectName = url.GetLeftPart(UriPartial.Path);
         }
 
         // Autorisation spécifique des tests locaux
@@ -72,33 +72,12 @@ static class WebsiteAudit
             (url.Scheme is not ("http" or "https") ||
              !url.IsDefaultPort ||
              url.HostNameType != UriHostNameType.Dns ||
-             url.UserInfo.Length != 0 ||
-             url.Query.Length != 0 ||
-             url.Fragment.Length != 0))
+             url.UserInfo.Length != 0))
         {
             return Results.BadRequest(new
             {
                 message = "URL non autorisée."
             });
-        }
-
-        // Vérification des domaines autorisés
-        var allowedHosts =
-            configuration["WebsiteAudit:AllowedHosts"]?.Split(
-                ',',
-                StringSplitOptions.RemoveEmptyEntries |
-                StringSplitOptions.TrimEntries) ?? [];
-
-        if (!isLocalTest &&
-            !allowedHosts.Contains(
-                url.IdnHost,
-                StringComparer.OrdinalIgnoreCase))
-        {
-            return Results.Json(new
-            {
-                message =
-                    "Ce domaine doit être autorisé dans la configuration du serveur."
-            }, statusCode: 403);
         }
 
         try
@@ -135,7 +114,7 @@ static class WebsiteAudit
                     projectName,
                     [],
                     message,
-                    url.AbsoluteUri));
+                    url.GetLeftPart(UriPartial.Path)));
             }
 
             if (!response.IsSuccessStatusCode)
@@ -159,7 +138,7 @@ static class WebsiteAudit
 
             return Results.Ok(report with
             {
-                TargetUrl = url.AbsoluteUri
+                TargetUrl = url.GetLeftPart(UriPartial.Path)
             });
         }
         catch (OperationCanceledException)
@@ -539,16 +518,21 @@ static class WebsiteAudit
         var third = bytes[2];
 
         return first is > 0 and < 224 and not (10 or 127) &&
+            !address.Equals(IPAddress.Parse("168.63.129.16")) &&
             !(first == 100 && second is >= 64 and <= 127) &&
             !(first == 169 && second == 254) &&
             !(first == 172 && second is >= 16 and <= 31) &&
             !(first == 192 &&
                 (second is 168 or 0 ||
+                 (second == 31 && third == 196) ||
+                 (second == 52 && third == 193) ||
+                 (second == 175 && third == 48) ||
                  (second == 88 && third == 99))) &&
             !(first == 198 &&
                 (second is 18 or 19 ||
                  (second == 51 && third == 100))) &&
-            !(first == 203 && second == 0 && third == 113);
+            !(first == 203 && second == 0 && third == 113) &&
+            !(first == 192 && second == 0 && third == 2);
     }
 }
 
