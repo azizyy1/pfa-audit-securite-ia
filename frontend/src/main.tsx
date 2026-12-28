@@ -22,6 +22,7 @@ type Report = {
   targetUrl?: string;
   fileName?: string;
   summary?: string;
+  auditFailedAt?: string;
   findings: Finding[];
 };
 
@@ -280,6 +281,21 @@ function App() {
         const problem = await response
           .json()
           .catch(() => null);
+
+        if (isWebsite && !demo && [422, 502, 504].includes(response.status)) {
+          const target = new URL(url.trim());
+
+          setReport({
+            projectName: websiteName.trim(),
+            targetUrl: target.origin + target.pathname,
+            auditFailedAt: new Date().toISOString(),
+            summary: 'Sécurité indéterminée. ' +
+              (problem?.message ?? 'La page n’a pas pu être analysée.'),
+            findings: []
+          });
+          setIsDemo(false);
+          return;
+        }
 
         setError(
           problem?.message ??
@@ -934,7 +950,9 @@ function App() {
                 {visibleFindings.length === 0 && (
                   <div className="empty-state">
                     <p>
-                      {total === 0
+                      {report.auditFailedAt
+                        ? 'Page non analysée. Aucun score calculé.'
+                        : total === 0
                         ? 'Aucun constat relevé par cet audit.'
                         : 'Aucun constat pour cette gravité.'}
                     </p>
