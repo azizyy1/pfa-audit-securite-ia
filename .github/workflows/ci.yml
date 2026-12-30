@@ -51,6 +51,7 @@ jobs:
 
   backend:
     name: Stage 2 - Backend ASP.NET Core
+    needs: frontend
     runs-on: ubuntu-latest
 
     steps:
